@@ -25,7 +25,8 @@ func radsGet(t *testing.T, path, pass string) *httptest.ResponseRecorder {
 }
 
 // withRADS points the area at a temp gallery: index, a sub-folder page, an
-// image, a folder without an index, and a dotfile.
+// image, a folder without an index, dotfiles, and a .public list that opens one
+// file and one folder.
 func withRADS(t *testing.T, pass string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -36,6 +37,12 @@ func withRADS(t *testing.T, pass string) {
 		"empty/readme.txt":     "no index here",
 		".secret":              "dotfile",
 		"posters/.hidden.html": "dotfile",
+		"tools/tester.html":    "public tester",
+		"tools/other.html":     "still " + radsMarker,
+		"open/index.html":      "open folder",
+		"open/img/a.svg":       "<svg/>",
+		"openish/index.html":   "openish " + radsMarker,
+		".public":              "# comment\ntools/tester.html\n\nopen/\n",
 	}
 	for name, body := range files {
 		p := filepath.Join(dir, name)
@@ -123,6 +130,48 @@ func TestRADSStaysInsideDir(t *testing.T) {
 		rec := radsGet(t, p, "s3cret")
 		if rec.Code == http.StatusOK {
 			t.Errorf("%s: served a file outside RADS_DIR", p)
+		}
+	}
+}
+
+func TestRADSPublicPaths(t *testing.T) {
+	withRADS(t, "hunter2")
+	for _, p := range []string{"/rads/tools/tester.html", "/rads/open/", "/rads/open/img/a.svg"} {
+		rec := radsGet(t, p, "")
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s without auth: status %d, want 200", p, rec.Code)
+			continue
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+			t.Errorf("%s: Cache-Control %q, want no-cache", p, got)
+		}
+		if rec.Header().Get("X-Robots-Tag") != "" {
+			t.Errorf("%s: public page should not carry X-Robots-Tag", p)
+		}
+	}
+	if rec := radsGet(t, "/rads/open", ""); rec.Code != http.StatusMovedPermanently {
+		t.Errorf("/rads/open without auth: status %d, want 301", rec.Code)
+	}
+}
+
+func TestRADSPublicListDoesNotOpenTheRest(t *testing.T) {
+	withRADS(t, "hunter2")
+	// Neighbours, prefix look-alikes, the home page, missing paths and the list
+	// itself all still need the password (missing paths: 401, not 404, so
+	// outsiders can't probe what exists).
+	for _, p := range []string{"/rads/", "/rads/tools/", "/rads/tools/other.html", "/rads/openish/",
+		"/rads/tools/tester.html/x", "/rads/nope.html", "/rads/posters/a.svg"} {
+		rec := radsGet(t, p, "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s without auth: status %d, want 401", p, rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), radsMarker) {
+			t.Errorf("%s without auth leaked private content", p)
+		}
+	}
+	for _, p := range []string{"/rads/.public", "/rads/open/.public"} {
+		if got := radsGet(t, p, "hunter2").Code; got != http.StatusNotFound {
+			t.Errorf("%s: status %d, want 404", p, got)
 		}
 	}
 }
