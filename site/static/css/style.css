@@ -98,7 +98,7 @@ li { margin-bottom: 4px; }
 .job { margin-bottom: 20px; }
 .job:last-child { margin-bottom: 0; }
 
-/* ── Blog ────────────────────────────────────────── */
+/* ── Mandatory Fun ───────────────────────────────────── */
 .post-list { list-style: none; padding: 0; margin: 0; }
 .post-list li {
     display: flex;

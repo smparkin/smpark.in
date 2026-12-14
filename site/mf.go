@@ -20,16 +20,17 @@ import (
 	"github.com/yuin/goldmark/extension"
 )
 
-// The blog is unlisted: it isn't linked from the nav and every response says
-// noindex, so it's only reachable by its link. Like RADS, its posts aren't in
-// this repo or the image. They're read at request time from BLOG_DIR, a
+// Mandatory Fun (/mf/) is a page of weekend recaps for the team. It's
+// unlisted: it isn't linked from the nav and every response says noindex, so
+// it's only reachable by its link. Like RADS, its posts aren't in
+// this repo or the image. They're read at request time from MF_DIR, a
 // read-only mount on the host that a separate posts repo deploys into.
-// Without BLOG_DIR, the blog doesn't exist and every path under it is a 404.
+// Without MF_DIR, /mf/ doesn't exist and every path under it is a 404.
 //
 // Each post is a folder holding index.md and anything it links to:
 //
-//	BLOG_DIR/2026-12-14-ski-trip/index.md   → /mf/2026-12-14-ski-trip/
-//	BLOG_DIR/2026-12-14-ski-trip/lift.jpg   → /mf/2026-12-14-ski-trip/lift.jpg
+//	MF_DIR/2026-12-14-ski-trip/index.md   → /mf/2026-12-14-ski-trip/
+//	MF_DIR/2026-12-14-ski-trip/lift.jpg   → /mf/2026-12-14-ski-trip/lift.jpg
 //
 // index.md starts with front matter. The title is optional: without one,
 // the date is the post's heading.
@@ -38,7 +39,7 @@ import (
 //	title: Ski trip
 //	date: 2026-12-14
 //	---
-var blogDir = os.Getenv("BLOG_DIR")
+var mfDir = os.Getenv("MF_DIR")
 
 var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
@@ -51,37 +52,30 @@ type post struct {
 	Body     template.HTML
 }
 
-type blogPage struct {
+type mfPage struct {
 	Year  int
 	Posts []post
 	Post  post
 }
 
-func registerBlog(mux *http.ServeMux) {
-	// The blog used to live at /blog/; keep old links working.
-	mux.HandleFunc("GET /blog", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/mf/", http.StatusMovedPermanently)
-	})
-	mux.HandleFunc("GET /blog/{rest...}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/mf/"+r.PathValue("rest"), http.StatusMovedPermanently)
-	})
+func registerMF(mux *http.ServeMux) {
 	mux.HandleFunc("GET /mf", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/mf/", http.StatusMovedPermanently)
 	})
-	mux.HandleFunc("GET /mf/{$}", blogOnly(serveBlogIndex))
-	mux.HandleFunc("GET /mf/{slug}", blogOnly(func(w http.ResponseWriter, r *http.Request, root fs.FS) {
+	mux.HandleFunc("GET /mf/{$}", mfOnly(serveMFIndex))
+	mux.HandleFunc("GET /mf/{slug}", mfOnly(func(w http.ResponseWriter, r *http.Request, root fs.FS) {
 		http.Redirect(w, r, r.URL.Path+"/", http.StatusMovedPermanently)
 	}))
-	mux.HandleFunc("GET /mf/{slug}/{$}", blogOnly(serveBlogPost))
-	mux.HandleFunc("GET /mf/{slug}/{file...}", blogOnly(serveBlogFile))
+	mux.HandleFunc("GET /mf/{slug}/{$}", mfOnly(serveMFPost))
+	mux.HandleFunc("GET /mf/{slug}/{file...}", mfOnly(serveMFFile))
 }
 
-// blogOnly 404s when the blog isn't configured or the path has a dotfile in
+// mfOnly 404s when /mf/ isn't configured or the path has a dotfile in
 // it, marks every response noindex, and hands the handler the posts folder.
-func blogOnly(h func(http.ResponseWriter, *http.Request, fs.FS)) http.HandlerFunc {
+func mfOnly(h func(http.ResponseWriter, *http.Request, fs.FS)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-		if blogDir == "" {
+		if mfDir == "" {
 			render(w, http.StatusNotFound, "404.html", nil)
 			return
 		}
@@ -91,15 +85,15 @@ func blogOnly(h func(http.ResponseWriter, *http.Request, fs.FS)) http.HandlerFun
 				return
 			}
 		}
-		h(w, r, os.DirFS(blogDir))
+		h(w, r, os.DirFS(mfDir))
 	}
 }
 
-func serveBlogIndex(w http.ResponseWriter, r *http.Request, root fs.FS) {
+func serveMFIndex(w http.ResponseWriter, r *http.Request, root fs.FS) {
 	// A missing folder just means nothing has been deployed yet.
 	entries, err := fs.ReadDir(root, ".")
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		slog.Error("read blog dir", "err", err)
+		slog.Error("read mf dir", "err", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -111,7 +105,7 @@ func serveBlogIndex(w http.ResponseWriter, r *http.Request, root fs.FS) {
 		p, err := loadPost(root, e.Name(), false)
 		if err != nil {
 			if !errors.Is(err, fs.ErrNotExist) {
-				slog.Warn("skipping blog post", "slug", e.Name(), "err", err)
+				slog.Warn("skipping mf post", "slug", e.Name(), "err", err)
 			}
 			continue
 		}
@@ -121,24 +115,24 @@ func serveBlogIndex(w http.ResponseWriter, r *http.Request, root fs.FS) {
 	slices.SortFunc(posts, func(a, b post) int {
 		return cmp.Or(b.Date.Compare(a.Date), strings.Compare(a.Slug, b.Slug))
 	})
-	render(w, http.StatusOK, "blog-index.html", blogPage{Year: time.Now().Year(), Posts: posts})
+	render(w, http.StatusOK, "mf-index.html", mfPage{Year: time.Now().Year(), Posts: posts})
 }
 
-func serveBlogPost(w http.ResponseWriter, r *http.Request, root fs.FS) {
+func serveMFPost(w http.ResponseWriter, r *http.Request, root fs.FS) {
 	p, err := loadPost(root, r.PathValue("slug"), true)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			slog.Warn("blog post", "slug", r.PathValue("slug"), "err", err)
+			slog.Warn("mf post", "slug", r.PathValue("slug"), "err", err)
 		}
 		render(w, http.StatusNotFound, "404.html", nil)
 		return
 	}
-	render(w, http.StatusOK, "blog-post.html", blogPage{Year: time.Now().Year(), Post: p})
+	render(w, http.StatusOK, "mf-post.html", mfPage{Year: time.Now().Year(), Post: p})
 }
 
-// serveBlogFile serves a post's photos and other files, but not its Markdown
+// serveMFFile serves a post's photos and other files, but not its Markdown
 // source or folder listings.
-func serveBlogFile(w http.ResponseWriter, r *http.Request, root fs.FS) {
+func serveMFFile(w http.ResponseWriter, r *http.Request, root fs.FS) {
 	name := path.Join(r.PathValue("slug"), r.PathValue("file"))
 	info, err := fs.Stat(root, name)
 	if err != nil || info.IsDir() || path.Ext(name) == ".md" {
