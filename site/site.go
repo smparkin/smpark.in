@@ -64,6 +64,7 @@ func Register(mux *http.ServeMux) {
 		render(w, http.StatusOK, "resume.html", yearData())
 	})
 	registerRADS(mux)
+	registerBlog(mux)
 	mux.HandleFunc("GET /", serveStatic)
 }
 

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="robots" content="noindex, nofollow" />
+        <title>{{.Post.Title}} — Stephen Parkinson</title>
+        <link rel="stylesheet" href="/css/style.css" />
+    </head>
+    <body>
+        <nav>
+            <a href="/">Home</a>
+            <a href="/resume">Resume</a>
+            <a href="/blog/">Blog</a>
+        </nav>
+
+        <div class="page-title post-heading">
+            <h1>{{.Post.Title}}</h1>
+            <time class="meta" datetime="{{.Post.Date.Format "2006-01-02"}}">{{.Post.Date.Format "January 2, 2006"}}</time>
+        </div>
+
+        <section class="post">
+            {{.Post.Body}}
+        </section>
+
+        <footer>
+            <p>&copy; {{.Year}} Stephen Parkinson. All rights reserved.</p>
+        </footer>
+    </body>
+</html>
