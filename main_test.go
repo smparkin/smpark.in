@@ -27,6 +27,26 @@ func fetch(t *testing.T, srv *httptest.Server, method, path string, header http.
 	return resp, string(body)
 }
 
+func TestErrorsAreNotCached(t *testing.T) {
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+	for _, tt := range []struct {
+		method, path string
+		noStore      bool
+	}{
+		{"GET", "/nope", true},
+		{"GET", "/blog/2026-12-14/not-deployed-yet.png", true},
+		{"POST", "/resume", true},
+		{"GET", "/", false},
+		{"GET", "/css/style.css", false},
+	} {
+		resp, _ := fetch(t, srv, tt.method, tt.path, nil)
+		if got := resp.Header.Get("Cache-Control") == "no-store"; got != tt.noStore {
+			t.Errorf("%s %s (%d): Cache-Control = %q, want no-store: %v", tt.method, tt.path, resp.StatusCode, resp.Header.Get("Cache-Control"), tt.noStore)
+		}
+	}
+}
+
 func TestRoutes(t *testing.T) {
 	srv := httptest.NewServer(newMux())
 	defer srv.Close()

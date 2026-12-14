@@ -45,10 +45,35 @@ func main() {
 	}
 }
 
-func newMux() *http.ServeMux {
+func newMux() http.Handler {
 	mux := http.NewServeMux()
 	site.Register(mux)
-	return mux
+	return noStoreErrors(mux)
+}
+
+// noStoreErrors marks every error response (4xx and 5xx) no-store. Otherwise
+// Cloudflare caches a 404 for a file that's about to exist, such as a photo
+// requested while its blog post is still deploying, and keeps serving the
+// 404 after the file arrives.
+func noStoreErrors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(&noStoreErrorWriter{ResponseWriter: w}, r)
+	})
+}
+
+type noStoreErrorWriter struct {
+	http.ResponseWriter
+}
+
+func (w *noStoreErrorWriter) WriteHeader(status int) {
+	if status >= 400 {
+		w.Header().Set("Cache-Control", "no-store")
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *noStoreErrorWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 // logRequests logs one line per request. Traffic arrives through cloudflared,
