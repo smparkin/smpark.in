@@ -16,7 +16,9 @@
 
         <div class="page-title post-heading">
             <h1>{{.Post.Title}}</h1>
+            {{- if .Post.HasTitle}}
             <time class="meta" datetime="{{.Post.Date.Format "2006-01-02"}}">{{.Post.Date.Format "January 2, 2006"}}</time>
+            {{- end}}
         </div>
 
         <section class="post">

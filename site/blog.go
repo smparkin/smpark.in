@@ -31,7 +31,8 @@ import (
 //	BLOG_DIR/2026-12-14-ski-trip/index.md   → /blog/2026-12-14-ski-trip/
 //	BLOG_DIR/2026-12-14-ski-trip/lift.jpg   → /blog/2026-12-14-ski-trip/lift.jpg
 //
-// index.md starts with front matter:
+// index.md starts with front matter. The title is optional: without one,
+// the date is the post's heading.
 //
 //	---
 //	title: Ski trip
@@ -42,10 +43,12 @@ var blogDir = os.Getenv("BLOG_DIR")
 var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
 type post struct {
-	Slug  string
-	Title string
-	Date  time.Time
-	Body  template.HTML
+	Slug string
+	// Title is optional; HasTitle is false when the date stands in for it.
+	Title    string
+	HasTitle bool
+	Date     time.Time
+	Body     template.HTML
 }
 
 type blogPage struct {
@@ -150,12 +153,12 @@ func loadPost(root fs.FS, slug string, withBody bool) (post, error) {
 	if err != nil {
 		return post{}, err
 	}
-	p := post{Slug: slug, Title: meta["title"]}
-	if p.Title == "" {
-		return post{}, fmt.Errorf("front matter has no title")
-	}
+	p := post{Slug: slug, Title: meta["title"], HasTitle: meta["title"] != ""}
 	if p.Date, err = time.Parse(time.DateOnly, meta["date"]); err != nil {
 		return post{}, fmt.Errorf("front matter date %q isn't YYYY-MM-DD", meta["date"])
+	}
+	if !p.HasTitle {
+		p.Title = p.Date.Format("January 2, 2006")
 	}
 	if withBody {
 		var buf bytes.Buffer

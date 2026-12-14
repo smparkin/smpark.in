@@ -24,7 +24,9 @@
                 {{- range .Posts}}
                 <li>
                     <a href="/blog/{{.Slug}}/">{{.Title}}</a>
+                    {{- if .HasTitle}}
                     <time class="meta" datetime="{{.Date.Format "2006-01-02"}}">{{.Date.Format "Jan 2, 2006"}}</time>
+                    {{- end}}
                 </li>
                 {{- end}}
             </ul>

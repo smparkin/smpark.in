@@ -16,7 +16,8 @@ $BLOG_DIR/
     lift.jpg        → /blog/2026-12-14-ski-trip/lift.jpg
 ```
 
-`index.md` starts with front matter, then Markdown (GitHub-flavored; raw HTML
+`index.md` starts with front matter (`title` is optional; without it the date
+is the heading), then Markdown (GitHub-flavored; raw HTML
 is dropped). Link photos by file name, e.g. `![Lift](lift.jpg)`.
 
 ```markdown

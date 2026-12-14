@@ -63,12 +63,13 @@ func TestBlogEmptyBeforeFirstDeploy(t *testing.T) {
 
 func TestBlogIndexListsNewestFirst(t *testing.T) {
 	withBlog(t, map[string]string{
-		"older/index.md":   postMD("Older post", "2026-11-30", "x"),
-		"newer/index.md":   postMD("Newer post", "2026-12-14", "x"),
-		"broken/index.md":  "no front matter",
-		"nodate/index.md":  "---\ntitle: No date\n---\nx",
-		"photos/a.jpg":     "not a post",
-		".hidden/index.md": postMD("Hidden post", "2026-12-20", "x"),
+		"older/index.md":    postMD("Older post", "2026-11-30", "x"),
+		"newer/index.md":    postMD("Newer post", "2026-12-14", "x"),
+		"broken/index.md":   "no front matter",
+		"nodate/index.md":   "---\ntitle: No date\n---\nx",
+		"untitled/index.md": "---\ndate: 2026-12-01\n---\nx",
+		"photos/a.jpg":      "not a post",
+		".hidden/index.md":  postMD("Hidden post", "2026-12-20", "x"),
 	})
 	rec := blogGet(t, "/blog/")
 	body := rec.Body.String()
@@ -83,6 +84,9 @@ func TestBlogIndexListsNewestFirst(t *testing.T) {
 		if strings.Contains(body, s) {
 			t.Errorf("index lists %q", s)
 		}
+	}
+	if !strings.Contains(body, `<a href="/blog/untitled/">December 1, 2026</a>`) || strings.Contains(body, "Dec 1, 2026") {
+		t.Errorf("untitled post should be listed by its date, once")
 	}
 	if !strings.Contains(body, `href="/blog/newer/"`) {
 		t.Errorf("index missing link to /blog/newer/")
@@ -129,6 +133,17 @@ func TestBlogPostRendersMarkdown(t *testing.T) {
 
 	if rec := blogGet(t, "/blog/ski/lift.jpg"); rec.Code != http.StatusOK || rec.Body.String() != "jpeg bytes" {
 		t.Errorf("photo: status %d body %q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestBlogUntitledPostUsesDate(t *testing.T) {
+	withBlog(t, map[string]string{"d/index.md": "---\ndate: 2026-12-14\n---\nhello"})
+	body := blogGet(t, "/blog/d/").Body.String()
+	if !strings.Contains(body, "<h1>December 14, 2026</h1>") || !strings.Contains(body, "<title>December 14, 2026 — Stephen Parkinson</title>") {
+		t.Errorf("untitled post should use the date as its heading:\n%s", body)
+	}
+	if strings.Count(body, "December 14, 2026") != 2 {
+		t.Errorf("untitled post shows the date more than in <title> and <h1>")
 	}
 }
 
