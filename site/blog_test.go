@@ -44,7 +44,7 @@ func TestBlogDisabledWithoutDir(t *testing.T) {
 	saved := blogDir
 	blogDir = ""
 	t.Cleanup(func() { blogDir = saved })
-	for _, p := range []string{"/blog/", "/blog/anything/", "/blog/anything/a.jpg"} {
+	for _, p := range []string{"/mf/", "/mf/anything/", "/mf/anything/a.jpg"} {
 		if got := blogGet(t, p).Code; got != http.StatusNotFound {
 			t.Errorf("%s with no BLOG_DIR: status %d, want 404", p, got)
 		}
@@ -55,7 +55,7 @@ func TestBlogEmptyBeforeFirstDeploy(t *testing.T) {
 	saved := blogDir
 	blogDir = filepath.Join(t.TempDir(), "not-deployed-yet")
 	t.Cleanup(func() { blogDir = saved })
-	rec := blogGet(t, "/blog/")
+	rec := blogGet(t, "/mf/")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Nothing here yet") {
 		t.Errorf("missing BLOG_DIR folder: status %d, want 200 with an empty list", rec.Code)
 	}
@@ -71,7 +71,7 @@ func TestBlogIndexListsNewestFirst(t *testing.T) {
 		"photos/a.jpg":      "not a post",
 		".hidden/index.md":  postMD("Hidden post", "2026-12-20", "x"),
 	})
-	rec := blogGet(t, "/blog/")
+	rec := blogGet(t, "/mf/")
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200", rec.Code)
@@ -85,17 +85,17 @@ func TestBlogIndexListsNewestFirst(t *testing.T) {
 			t.Errorf("index lists %q", s)
 		}
 	}
-	if !strings.Contains(body, `<a href="/blog/untitled/">December 1, 2026</a>`) || strings.Contains(body, "Dec 1, 2026") {
+	if !strings.Contains(body, `<a href="/mf/untitled/">December 1, 2026</a>`) || strings.Contains(body, "Dec 1, 2026") {
 		t.Errorf("untitled post should be listed by its date, once")
 	}
-	if !strings.Contains(body, `href="/blog/newer/"`) {
-		t.Errorf("index missing link to /blog/newer/")
+	if !strings.Contains(body, `href="/mf/newer/"`) {
+		t.Errorf("index missing link to /mf/newer/")
 	}
 }
 
 func TestBlogIsUnlisted(t *testing.T) {
 	withBlog(t, map[string]string{"p/index.md": postMD("P", "2026-12-14", "x"), "p/a.jpg": "jpg"})
-	for _, p := range []string{"/blog/", "/blog/p/", "/blog/p/a.jpg", "/blog/missing/"} {
+	for _, p := range []string{"/mf/", "/mf/p/", "/mf/p/a.jpg", "/mf/missing/"} {
 		if got := blogGet(t, p).Header().Get("X-Robots-Tag"); !strings.Contains(got, "noindex") {
 			t.Errorf("%s: X-Robots-Tag = %q, want noindex", p, got)
 		}
@@ -105,7 +105,7 @@ func TestBlogIsUnlisted(t *testing.T) {
 		if err := templates.ExecuteTemplate(&buf, name, yearData()); err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(buf.String(), "/blog") {
+		if strings.Contains(buf.String(), "/mf") {
 			t.Errorf("%s links to the blog", name)
 		}
 	}
@@ -117,7 +117,7 @@ func TestBlogPostRendersMarkdown(t *testing.T) {
 			"## Lifts\n\n![lift](lift.jpg)\n\n**fast** <script>alert(1)</script>\n"),
 		"ski/lift.jpg": "jpeg bytes",
 	})
-	rec := blogGet(t, "/blog/ski/")
+	rec := blogGet(t, "/mf/ski/")
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200", rec.Code)
@@ -131,14 +131,14 @@ func TestBlogPostRendersMarkdown(t *testing.T) {
 		t.Errorf("post passed raw HTML through")
 	}
 
-	if rec := blogGet(t, "/blog/ski/lift.jpg"); rec.Code != http.StatusOK || rec.Body.String() != "jpeg bytes" {
+	if rec := blogGet(t, "/mf/ski/lift.jpg"); rec.Code != http.StatusOK || rec.Body.String() != "jpeg bytes" {
 		t.Errorf("photo: status %d body %q", rec.Code, rec.Body.String())
 	}
 }
 
 func TestBlogUntitledPostUsesDate(t *testing.T) {
 	withBlog(t, map[string]string{"d/index.md": "---\ndate: 2026-12-14\n---\nhello"})
-	body := blogGet(t, "/blog/d/").Body.String()
+	body := blogGet(t, "/mf/d/").Body.String()
 	if !strings.Contains(body, "<h1>December 14, 2026</h1>") || !strings.Contains(body, "<title>December 14, 2026 — Stephen Parkinson</title>") {
 		t.Errorf("untitled post should use the date as its heading:\n%s", body)
 	}
@@ -147,9 +147,19 @@ func TestBlogUntitledPostUsesDate(t *testing.T) {
 	}
 }
 
+func TestBlogOldPathRedirects(t *testing.T) {
+	withBlog(t, map[string]string{"ski/index.md": postMD("Ski", "2026-12-14", "x")})
+	for p, loc := range map[string]string{"/blog": "/mf/", "/blog/": "/mf/", "/blog/ski/": "/mf/ski/", "/blog/ski/lift.jpg": "/mf/ski/lift.jpg"} {
+		rec := blogGet(t, p)
+		if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != loc {
+			t.Errorf("%s: status %d to %q, want 301 to %q", p, rec.Code, rec.Header().Get("Location"), loc)
+		}
+	}
+}
+
 func TestBlogRedirects(t *testing.T) {
 	withBlog(t, map[string]string{"ski/index.md": postMD("Ski", "2026-12-14", "x")})
-	for p, loc := range map[string]string{"/blog": "/blog/", "/blog/ski": "/blog/ski/"} {
+	for p, loc := range map[string]string{"/mf": "/mf/", "/mf/ski": "/mf/ski/"} {
 		rec := blogGet(t, p)
 		if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != loc {
 			t.Errorf("%s: status %d to %q, want 301 to %q", p, rec.Code, rec.Header().Get("Location"), loc)
@@ -167,19 +177,19 @@ func TestBlogHidesSourceDotfilesListingsAndMissing(t *testing.T) {
 		"broken/photo.jpg":  "jpg",
 		"nopost/readme.txt": "no index",
 	})
-	for _, p := range []string{"/blog/ski/index.md", "/blog/ski/.notes", "/blog/ski/sub/", "/blog/.git/config", "/blog/broken/", "/blog/nopost/", "/blog/missing/", "/blog/ski/missing.jpg"} {
+	for _, p := range []string{"/mf/ski/index.md", "/mf/ski/.notes", "/mf/ski/sub/", "/mf/.git/config", "/mf/broken/", "/mf/nopost/", "/mf/missing/", "/mf/ski/missing.jpg"} {
 		if got := blogGet(t, p).Code; got != http.StatusNotFound {
 			t.Errorf("%s: status %d, want 404", p, got)
 		}
 	}
-	if got := blogGet(t, "/blog/ski/sub/a.jpg").Code; got != http.StatusOK {
+	if got := blogGet(t, "/mf/ski/sub/a.jpg").Code; got != http.StatusOK {
 		t.Errorf("nested photo: status %d, want 200", got)
 	}
 }
 
 func TestBlogStaysInsideDir(t *testing.T) {
 	withBlog(t, map[string]string{"ski/index.md": postMD("Ski", "2026-12-14", "x")})
-	for _, p := range []string{"/blog/../go.mod", "/blog/%2e%2e/go.mod", "/blog/ski/../../site.go", "/blog/ski/%2e%2e/%2e%2e/site.go"} {
+	for _, p := range []string{"/mf/../go.mod", "/mf/%2e%2e/go.mod", "/mf/ski/../../site.go", "/mf/ski/%2e%2e/%2e%2e/site.go"} {
 		if rec := blogGet(t, p); rec.Code == http.StatusOK {
 			t.Errorf("%s: served a file outside BLOG_DIR", p)
 		}
@@ -191,7 +201,7 @@ func TestBlogSamplePost(t *testing.T) {
 	saved := blogDir
 	blogDir = "testdata/blog"
 	t.Cleanup(func() { blogDir = saved })
-	for _, p := range []string{"/blog/", "/blog/2026-12-14-example-weekends/", "/blog/2026-12-14-example-weekends/trail.svg"} {
+	for _, p := range []string{"/mf/", "/mf/2026-12-14-example-weekends/", "/mf/2026-12-14-example-weekends/trail.svg"} {
 		if got := blogGet(t, p).Code; got != http.StatusOK {
 			t.Errorf("%s: status %d, want 200", p, got)
 		}

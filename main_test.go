@@ -35,7 +35,7 @@ func TestErrorsAreNotCached(t *testing.T) {
 		noStore      bool
 	}{
 		{"GET", "/nope", true},
-		{"GET", "/blog/2026-12-14/not-deployed-yet.png", true},
+		{"GET", "/mf/2026-12-14/not-deployed-yet.png", true},
 		{"POST", "/resume", true},
 		{"GET", "/", false},
 		{"GET", "/css/style.css", false},

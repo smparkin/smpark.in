@@ -2,18 +2,19 @@
 
 ## Blog
 
-`/blog/` is unlisted: nothing on the site links to it and every response is
+`/mf/` (mandatory fun) is unlisted: nothing on the site links to it and every response is
 marked `noindex`, so it's only reachable by its link. Posts aren't in this repo.
 The server reads them at request time from the folder named by `BLOG_DIR`,
-which a separate posts repo deploys into. Without `BLOG_DIR`, `/blog/` is a 404.
+which a separate posts repo deploys into. Without `BLOG_DIR`, `/mf/` is a 404. Old `/blog/`
+links redirect to `/mf/`.
 
 Each post is a folder with an `index.md` plus any photos it uses:
 
 ```
 $BLOG_DIR/
   2026-12-14-ski-trip/
-    index.md        → /blog/2026-12-14-ski-trip/
-    lift.jpg        → /blog/2026-12-14-ski-trip/lift.jpg
+    index.md        → /mf/2026-12-14-ski-trip/
+    lift.jpg        → /mf/2026-12-14-ski-trip/lift.jpg
 ```
 
 `index.md` starts with front matter (`title` is optional; without it the date

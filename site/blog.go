@@ -28,8 +28,8 @@ import (
 //
 // Each post is a folder holding index.md and anything it links to:
 //
-//	BLOG_DIR/2026-12-14-ski-trip/index.md   → /blog/2026-12-14-ski-trip/
-//	BLOG_DIR/2026-12-14-ski-trip/lift.jpg   → /blog/2026-12-14-ski-trip/lift.jpg
+//	BLOG_DIR/2026-12-14-ski-trip/index.md   → /mf/2026-12-14-ski-trip/
+//	BLOG_DIR/2026-12-14-ski-trip/lift.jpg   → /mf/2026-12-14-ski-trip/lift.jpg
 //
 // index.md starts with front matter. The title is optional: without one,
 // the date is the post's heading.
@@ -58,15 +58,22 @@ type blogPage struct {
 }
 
 func registerBlog(mux *http.ServeMux) {
+	// The blog used to live at /blog/; keep old links working.
 	mux.HandleFunc("GET /blog", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/blog/", http.StatusMovedPermanently)
+		http.Redirect(w, r, "/mf/", http.StatusMovedPermanently)
 	})
-	mux.HandleFunc("GET /blog/{$}", blogOnly(serveBlogIndex))
-	mux.HandleFunc("GET /blog/{slug}", blogOnly(func(w http.ResponseWriter, r *http.Request, root fs.FS) {
+	mux.HandleFunc("GET /blog/{rest...}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/mf/"+r.PathValue("rest"), http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("GET /mf", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/mf/", http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("GET /mf/{$}", blogOnly(serveBlogIndex))
+	mux.HandleFunc("GET /mf/{slug}", blogOnly(func(w http.ResponseWriter, r *http.Request, root fs.FS) {
 		http.Redirect(w, r, r.URL.Path+"/", http.StatusMovedPermanently)
 	}))
-	mux.HandleFunc("GET /blog/{slug}/{$}", blogOnly(serveBlogPost))
-	mux.HandleFunc("GET /blog/{slug}/{file...}", blogOnly(serveBlogFile))
+	mux.HandleFunc("GET /mf/{slug}/{$}", blogOnly(serveBlogPost))
+	mux.HandleFunc("GET /mf/{slug}/{file...}", blogOnly(serveBlogFile))
 }
 
 // blogOnly 404s when the blog isn't configured or the path has a dotfile in

@@ -11,7 +11,7 @@
         <nav>
             <a href="/">Home</a>
             <a href="/resume">Resume</a>
-            <a href="/blog/">Blog</a>
+            <a href="/mf/">Blog</a>
         </nav>
 
         <div class="page-title">
@@ -23,7 +23,7 @@
             <ul class="post-list">
                 {{- range .Posts}}
                 <li>
-                    <a href="/blog/{{.Slug}}/">{{.Title}}</a>
+                    <a href="/mf/{{.Slug}}/">{{.Title}}</a>
                     {{- if .HasTitle}}
                     <time class="meta" datetime="{{.Date.Format "2006-01-02"}}">{{.Date.Format "Jan 2, 2006"}}</time>
                     {{- end}}
