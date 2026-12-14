@@ -86,8 +86,9 @@ func blogOnly(h func(http.ResponseWriter, *http.Request, fs.FS)) http.HandlerFun
 }
 
 func serveBlogIndex(w http.ResponseWriter, r *http.Request, root fs.FS) {
+	// A missing folder just means nothing has been deployed yet.
 	entries, err := fs.ReadDir(root, ".")
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Error("read blog dir", "err", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

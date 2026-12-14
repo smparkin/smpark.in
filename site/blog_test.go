@@ -51,6 +51,16 @@ func TestBlogDisabledWithoutDir(t *testing.T) {
 	}
 }
 
+func TestBlogEmptyBeforeFirstDeploy(t *testing.T) {
+	saved := blogDir
+	blogDir = filepath.Join(t.TempDir(), "not-deployed-yet")
+	t.Cleanup(func() { blogDir = saved })
+	rec := blogGet(t, "/blog/")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Nothing here yet") {
+		t.Errorf("missing BLOG_DIR folder: status %d, want 200 with an empty list", rec.Code)
+	}
+}
+
 func TestBlogIndexListsNewestFirst(t *testing.T) {
 	withBlog(t, map[string]string{
 		"older/index.md":   postMD("Older post", "2026-11-30", "x"),
