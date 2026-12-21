@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Finadmin Support</title>
+        <link rel="stylesheet" href="/css/style.css" />
+    </head>
+    <body>
+        <nav>
+            <a href="/finadmin">Finadmin</a>
+            <a href="/finadmin/privacy">Privacy</a>
+        </nav>
+
+        <div class="page-title">
+            <h1>Finadmin</h1>
+        </div>
+
+        <section class="post">
+            <p>
+                Finadmin shows what's playing on your Jellyfin server, who's watching, and what
+                has been watched, on iPhone and iPad. You need a Jellyfin server you administer.
+                To look around without one, tap <strong>Try the Demo</strong> on the first screen.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>Contact</h2>
+            <p>
+                Email <a href="mailto:finadmin@smpark.in">finadmin@smpark.in</a> with questions,
+                bugs or ideas. It helps to include your Finadmin version (Server tab, under
+                About), your iOS version and your Jellyfin version. Please don't send your API key.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>Connecting</h2>
+            <ol>
+                <li>In Jellyfin, open Dashboard &rsaquo; API Keys and create a key for Finadmin.</li>
+                <li>In Finadmin, enter your server's address, including the port if it has one.</li>
+                <li>Paste the API key and tap Connect.</li>
+            </ol>
+            <p>
+                A Jellyfin API key gives full admin access to your server, so treat it like a
+                password. You can revoke it from the same page in Jellyfin at any time.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>Common problems</h2>
+            <h3>Finadmin can't reach my server</h3>
+            <ul>
+                <li>A domain name needs <code>https://</code>. An IP address can use <code>http://</code>, such as <code>http://192.168.1.10:8096</code>.</li>
+                <li>If the server is on your home network, check that Local Network is on for Finadmin in Settings &rsaquo; Apps &rsaquo; Finadmin.</li>
+                <li>Check that the same address opens Jellyfin in Safari on the same device.</li>
+            </ul>
+            <h3>History is unavailable</h3>
+            <p>
+                History comes from Jellyfin's Playback Reporting plugin. Install it from the
+                plugin catalog in your Jellyfin dashboard, then restart Jellyfin. It records plays
+                from then on, so older ones won't appear.
+            </p>
+            <h3>Older plays are missing</h3>
+            <p>
+                Playback Reporting deletes old plays after a set time, which you can change in the
+                plugin's settings. Finadmin keeps the plays it has already saved.
+            </p>
+            <h3>The Lock Screen shows something that has stopped</h3>
+            <p>
+                Finadmin has no server of its own to send updates, so a pause or stop shows on the
+                Lock Screen once you open the app.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>Deleting your data</h2>
+            <p>
+                In the Server tab, tap Sign Out, then <strong>Sign Out and Delete History</strong>.
+                That removes the server address, API key and saved history from your device.
+                See the <a href="/finadmin/privacy">privacy policy</a> for what's stored.
+            </p>
+        </section>
+
+        <footer>
+            <p>Finadmin is an independent app, not affiliated with or endorsed by the Jellyfin project.</p>
+            <p>&copy; {{.Year}} Stephen Parkinson.</p>
+        </footer>
+    </body>
+</html>

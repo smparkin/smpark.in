@@ -61,6 +61,8 @@ func TestRoutes(t *testing.T) {
 		{"GET", "/", 200, "text/html; charset=utf-8", "&copy; " + year + " Stephen Parkinson"},
 		{"GET", "/index.html", 200, "text/html; charset=utf-8", "<h1>Stephen Parkinson</h1>"},
 		{"GET", "/resume", 200, "text/html; charset=utf-8", "&copy; " + year + " Stephen Parkinson"},
+		{"GET", "/finadmin", 200, "text/html; charset=utf-8", "mailto:finadmin@smpark.in"},
+		{"GET", "/finadmin/privacy", 200, "text/html; charset=utf-8", "<h1>Privacy Policy</h1>"},
 		{"GET", "/css/style.css", 200, "text/css; charset=utf-8", "#9370db"},
 		{"GET", "/images/me.jpg", 200, "image/jpeg", ""},
 		{"GET", "/.well-known/appspecific/com.tesla.3p.public-key.pem", 200, "", "BEGIN PUBLIC KEY"},

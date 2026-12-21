@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Finadmin Privacy Policy</title>
+        <link rel="stylesheet" href="/css/style.css" />
+    </head>
+    <body>
+        <nav>
+            <a href="/finadmin">Finadmin</a>
+            <a href="/finadmin/privacy">Privacy</a>
+        </nav>
+
+        <div class="page-title">
+            <h1>Privacy Policy</h1>
+        </div>
+
+        <section class="post">
+            <p class="meta">Last updated December 21, 2026</p>
+            <p>
+                <strong>Finadmin doesn't collect any data.</strong> It talks only to the Jellyfin
+                server you connect it to. The developer has no server that receives anything from
+                the app, and the app contains no analytics, advertising or tracking.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>What's stored on your device</h2>
+            <ul>
+                <li>Your server's address and name, and your settings.</li>
+                <li>Your Jellyfin API key, in the iOS Keychain.</li>
+                <li>Playback history from your server: which user played what, when, for how long, and on which app and device.</li>
+                <li>Library sizes, and copies of artwork and other server responses, so screens load faster.</li>
+            </ul>
+            <p>
+                This is used only to show you your server's activity. If you back up your device,
+                including to iCloud, the backup can contain it. Those backups are handled by Apple
+                under your own account.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>What's sent, and where</h2>
+            <p>
+                Finadmin sends requests to your Jellyfin server, signed with your API key, to read
+                sessions, users, libraries and history. It also sends the messages and stop
+                commands you choose. Your server may log these requests. If the address you enter
+                starts with <code>http://</code>, the connection isn't encrypted.
+            </p>
+            <p>
+                Links to other websites, such as IMDb, open only when you tap them. Those sites
+                have their own privacy policies.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>Sharing</h2>
+            <p>
+                Nothing is shared with the developer or anyone else. A recap image leaves the app
+                only if you share it yourself. If you've turned on sharing analytics with app
+                developers in iOS, Apple may give the developer anonymous crash and usage reports.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>Deleting it</h2>
+            <p>
+                In the Server tab, tap Sign Out, then <strong>Sign Out and Delete History</strong>,
+                and then delete the app. Sign out first, because iOS can keep Keychain items after
+                an app is deleted. To cut off access completely, revoke the API key in your
+                Jellyfin dashboard. Finadmin never deletes history from your server.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>Emailing for support</h2>
+            <p>
+                If you email for support, your address and message are used only to reply to you.
+                Ask at any time and they'll be deleted.
+            </p>
+        </section>
+
+        <section class="post">
+            <h2>Changes and contact</h2>
+            <p>
+                If this policy changes, the new version will be posted here with a new date.
+                Questions: <a href="mailto:finadmin@smpark.in">finadmin@smpark.in</a>.
+            </p>
+        </section>
+
+        <footer>
+            <p>&copy; {{.Year}} Stephen Parkinson.</p>
+        </footer>
+    </body>
+</html>

@@ -63,6 +63,13 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /resume", func(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusOK, "resume.html", yearData())
 	})
+	// The App Store listing and the app itself link to these, so keep the paths.
+	mux.HandleFunc("GET /finadmin", func(w http.ResponseWriter, r *http.Request) {
+		render(w, http.StatusOK, "finadmin.html", yearData())
+	})
+	mux.HandleFunc("GET /finadmin/privacy", func(w http.ResponseWriter, r *http.Request) {
+		render(w, http.StatusOK, "finadmin-privacy.html", yearData())
+	})
 	registerRADS(mux)
 	registerMF(mux)
 	mux.HandleFunc("GET /", serveStatic)
