@@ -5,8 +5,8 @@ import { test } from "node:test";
 
 const page = readFileSync(new URL("templates/misthrow.html", import.meta.url), "utf8");
 const source = page.match(/\/\/ rules start\n([\s\S]*)\/\/ rules end/)[1];
-const { numberAt, newCard, stateOf, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, isEmpty, isCard } = new Function(
-    `${source}; return { numberAt, newCard, stateOf, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, isEmpty, isCard };`)();
+const { numberAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, isEmpty, isCard } = new Function(
+    `${source}; return { numberAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, isEmpty, isCard };`)();
 
 const crossing = (color, ...places) => places.reduce((card, place) => cross(card, color, place), newCard());
 
@@ -52,7 +52,6 @@ test("two locked rows or four penalties end the game", () => {
     assert.ok(!isOver(card), "one row, locked twice");
     card = setClosed(card, "green", true);
     assert.ok(isOver(card));
-    assert.equal(total(cross(card, "yellow", 0)), 29, "the throw that ended it still counts");
 
     card = newCard();
     for (let count = 0; count < 3; count++) card = addPenalty(card);
@@ -61,6 +60,16 @@ test("two locked rows or four penalties end the game", () => {
     assert.ok(isOver(card));
     assert.equal(addPenalty(card), card);
     assert.equal(total(card), -20);
+});
+
+test("nothing can be marked once the game is over", () => {
+    const card = setClosed(setClosed(crossing("yellow", 0), "red", true), "green", true);
+    assert.equal(cross(card, "yellow", 1), card);
+    assert.equal(addPenalty(card), card);
+    assert.equal(setClosed(card, "blue", true), card);
+    assert.deepEqual([stateIn(card, "yellow", 0), stateIn(card, "yellow", 1), stateIn(card, "blue", 10)], ["crossed", "passed", "passed"]);
+    const opened = cross(setClosed(card, "green", false), "yellow", 1);
+    assert.equal(points(opened.rows.yellow), 3, "unless a row was closed by mistake");
 });
 
 test("changes leave the card before them alone, for undo", () => {

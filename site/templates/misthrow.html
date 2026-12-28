@@ -94,6 +94,7 @@
             .boxes { display: flex; gap: 6px; margin-top: 6px; }
             .box { container-type: size; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; background: var(--box); }
             .box > * { grid-area: 1 / 1; }
+            .penalties:disabled .box:not(.drawn) { opacity: .35; }
             .minus { font-size: .9375rem; font-weight: 600; color: var(--soft); }
             .drawn > .minus { opacity: .4; }
             .sum { text-align: right; }
@@ -200,16 +201,23 @@
                 return place === LAST && row.crossed.length < NEEDED ? "needsMore" : "open";
             }
 
+            /** What can be done with a number: nothing anymore once the game is over. */
+            function stateIn(card, color, place) {
+                const state = stateOf(card.rows[color], place);
+                return isOver(card) && state !== "crossed" ? "passed" : state;
+            }
+
             const total = (card) => COLORS.reduce((sum, color) => sum + points(card.rows[color]), 0) - card.penalties * PENALTY;
 
-            /** The card can still be changed then: everyone may use the throw that ended the game. */
+            /** Nothing can be marked after that. */
             const isOver = (card) => card.penalties === MOST_PENALTIES || COLORS.filter((color) => isLocked(card.rows[color]) || card.rows[color].closed).length >= 2;
 
             // Each gives a changed copy, or the same card if it isn't allowed.
             const withRow = (card, color, row) => ({ ...card, rows: { ...card.rows, [color]: { ...card.rows[color], ...row } } });
-            const cross = (card, color, place) => stateOf(card.rows[color], place) === "open" ? withRow(card, color, { crossed: [...card.rows[color].crossed, place] }) : card;
-            const setClosed = (card, color, closed) => withRow(card, color, { closed });
-            const addPenalty = (card) => card.penalties < MOST_PENALTIES ? { ...card, penalties: card.penalties + 1 } : card;
+            const cross = (card, color, place) => stateIn(card, color, place) === "open" ? withRow(card, color, { crossed: [...card.rows[color].crossed, place] }) : card;
+            /** A closed row can be opened again after the game too, for when it was closed by mistake. */
+            const setClosed = (card, color, closed) => closed && isOver(card) ? card : withRow(card, color, { closed });
+            const addPenalty = (card) => isOver(card) ? card : { ...card, penalties: card.penalties + 1 };
             const isEmpty = (card) => card.penalties === 0 && COLORS.every((color) => !card.rows[color].closed && !card.rows[color].crossed.length);
 
             /** Whether something that was saved is a card. */
@@ -328,17 +336,18 @@
             const SAID = { open: "", crossed: ", crossed off", passed: ", can't be crossed off anymore", needsMore: `, needs ${NEEDED} crosses first` };
 
             function show() {
+                const over = isOver(card);
                 for (const { color, numbers, lock, lockFace, shackle, points: value, crosses: count } of rows) {
                     const row = card.rows[color], locked = isLocked(row);
                     numbers.forEach(({ button, face }, place) => {
-                        const state = stateOf(row, place);
+                        const state = stateIn(card, color, place);
                         button.dataset.state = state;
                         button.disabled = state !== "open";
                         button.setAttribute("aria-label", `${capital(color)} ${numberAt(color, place)}${SAID[state]}`);
                         face.classList.toggle("drawn", state === "crossed");
                     });
-                    lock.dataset.state = locked ? "crossed" : row.closed ? "passed" : "open";
-                    lock.disabled = locked;
+                    lock.dataset.state = locked ? "crossed" : row.closed || over ? "passed" : "open";
+                    lock.disabled = locked || over && !row.closed;
                     lock.setAttribute("aria-label", `${capital(color)} lock, ${locked ? "crossed off" : row.closed ? "closed by someone else" : "open"}`);
                     lockFace.classList.toggle("drawn", locked);
                     shackle.setAttribute("d", locked || row.closed ? "M8 11V7.5a4 4 0 0 1 8 0V11" : "M14 11V7a4 4 0 0 1 8 0v2");
@@ -346,9 +355,9 @@
                     count.textContent = `${crosses(row)} ×`;
                 }
                 penaltyBoxes.forEach((box, place) => box.classList.toggle("drawn", place < card.penalties));
-                penalties.disabled = card.penalties === MOST_PENALTIES;
+                penalties.disabled = over;
                 penalties.setAttribute("aria-label", `Penalties, ${card.penalties} of ${MOST_PENALTIES}. Adds one, for minus ${PENALTY} points.`);
-                sumLabel.textContent = isOver(card) ? "Final Score" : "Total";
+                sumLabel.textContent = over ? "Final Score" : "Total";
                 sumValue.textContent = String(total(card)).replace("-", "−");
                 byID("undo").disabled = !past.length;
                 byID("new").disabled = isEmpty(card);
