@@ -68,7 +68,7 @@
             .points span { font-size: .75rem; font-weight: 500; opacity: .85; }
 
             .square { position: relative; min-width: 0; transition: transform .2s, opacity .2s; }
-            .square:enabled:active, .penalties:enabled:active { transform: scale(.94); }
+            .square:enabled:active, .penalties:enabled:active, .sum:enabled:active { transform: scale(.94); }
             /* What's in a square is sized by its shorter side. */
             .face { position: absolute; inset: 0; container-type: size; display: grid; place-items: center; border-radius: 10px; background: var(--square); color: var(--ink); }
             .number { font-size: 50cqmin; font-weight: 600; line-height: 1; transition: opacity .2s; }
@@ -97,8 +97,8 @@
             .penalties:disabled .box:not(.drawn) { opacity: .35; }
             .minus { font-size: .9375rem; font-weight: 600; color: var(--soft); }
             .drawn > .minus { opacity: .4; }
-            .sum { text-align: right; }
-            .total { font-size: 2.25rem; font-weight: 700; line-height: 1.2; color: var(--accent); }
+            .sum { text-align: right; transition: transform .2s; }
+            .total { display: block; font-size: 2.25rem; font-weight: 700; line-height: 1.2; color: var(--accent); }
 
             /* Wide enough for a row in one line, with squares big enough to tap. */
             @media (min-width: 632px) {
@@ -166,6 +166,8 @@
                     <label class="setting">Keep Screen On <input type="checkbox" id="awake" /></label>
                     <p>Until the game is over, or you haven't crossed anything off for 15 minutes.</p>
                 </div>
+                <label class="setting">Hide Score <input type="checkbox" id="hide" /></label>
+                <p>Until the game is over. Tap the total to see it before then.</p>
                 <fieldset>
                     <legend>Accent Color</legend>
                     <div class="swatches" id="swatches"></div>
@@ -258,6 +260,7 @@
             }
             function changed() {
                 write("game", { card, past });
+                peeks = false;
                 show();
                 stayAwake();
             }
@@ -329,14 +332,20 @@
                 return box;
             });
             penalties.onclick = () => change(addPenalty(card));
-            const sum = element("div", "sum", score);
-            sum.setAttribute("aria-live", "polite");
-            const sumLabel = element("small", "", sum), sumValue = element("div", "total", sum);
+            const sum = element("button", "sum", score);
+            const sumLabel = element("small", "", sum), sumValue = element("span", "total", sum);
+            sumValue.setAttribute("aria-live", "polite");
+            /** Shows a hidden score until the card changes, for when someone else ended the game. */
+            let peeks = false;
+            sum.onclick = () => { peeks = !peeks; show(); };
+            const hide = byID("hide");
+            hide.checked = read("hidesScore") ?? false;
+            hide.onchange = () => { write("hidesScore", hide.checked); peeks = false; show(); };
 
             const SAID = { open: "", crossed: ", crossed off", passed: ", can't be crossed off anymore", needsMore: `, needs ${NEEDED} crosses first` };
 
             function show() {
-                const over = isOver(card);
+                const over = isOver(card), canHide = hide.checked && !over, hidden = canHide && !peeks;
                 for (const { color, numbers, lock, lockFace, shackle, points: value, crosses: count } of rows) {
                     const row = card.rows[color], locked = isLocked(row);
                     numbers.forEach(({ button, face }, place) => {
@@ -351,14 +360,16 @@
                     lock.setAttribute("aria-label", `${capital(color)} lock, ${locked ? "crossed off" : row.closed ? "closed by someone else" : "open"}`);
                     lockFace.classList.toggle("drawn", locked);
                     shackle.setAttribute("d", locked || row.closed ? "M8 11V7.5a4 4 0 0 1 8 0V11" : "M14 11V7a4 4 0 0 1 8 0v2");
-                    value.textContent = points(row);
+                    value.textContent = hidden ? "?" : points(row);
                     count.textContent = `${crosses(row)} ×`;
                 }
                 penaltyBoxes.forEach((box, place) => box.classList.toggle("drawn", place < card.penalties));
                 penalties.disabled = over;
                 penalties.setAttribute("aria-label", `Penalties, ${card.penalties} of ${MOST_PENALTIES}. Adds one, for minus ${PENALTY} points.`);
                 sumLabel.textContent = over ? "Final Score" : "Total";
-                sumValue.textContent = String(total(card)).replace("-", "−");
+                sumValue.textContent = hidden ? "?" : String(total(card)).replace("-", "−");
+                sum.disabled = !canHide;
+                sum.title = canHide ? hidden ? "Show the score" : "Hide the score" : "";
                 byID("undo").disabled = !past.length;
                 byID("new").disabled = isEmpty(card);
             }
