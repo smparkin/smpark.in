@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <title>Misthrow</title>
+        <meta name="description" content="A scorecard for the dice game Qwixx." />
+        <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Misthrow" />
+        <link rel="icon" href="/misthrow/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/misthrow/icon.png" />
+        <!-- The styles and the script are in the page, not in files of their own: Cloudflare caches
+             those, and an old script could end up with a new page. -->
+        <style>
+            :root {
+                color-scheme: light dark;
+                --page: #f2f2f7; --panel: #ffffff; --box: #ededf0; --text: #000000; --soft: #6c6c72; --line: #d8d8de;
+                --accent: var(--accent-light); --on-accent: #ffffff;
+            }
+            [data-color="red"] { --row: #d8403c; --square: #ffe9e7; --ink: #a81f1c; --label: #ffffff; }
+            [data-color="yellow"] { --row: #efb41c; --square: #fff6da; --ink: #7a5600; --label: #4a3500; }
+            [data-color="green"] { --row: #2f9a4c; --square: #e4f6e8; --ink: #186530; --label: #ffffff; }
+            [data-color="blue"] { --row: #3569d4; --square: #e6eeff; --ink: #1f469e; --label: #ffffff; }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --page: #000000; --panel: #1c1c1e; --box: #313135; --text: #ffffff; --soft: #a0a0a8; --line: #3a3a3e;
+                    --accent: var(--accent-dark); --on-accent: #000000;
+                }
+                [data-color="red"] { --row: #5c1f20; --square: #8f3331; --ink: #ffe3e1; }
+                [data-color="yellow"] { --row: #54400c; --square: #856816; --ink: #fff0c2; --label: #fff0c2; }
+                [data-color="green"] { --row: #174224; --square: #27693a; --ink: #ddf8e4; }
+                [data-color="blue"] { --row: #1b2f62; --square: #2f4f9c; --ink: #e0e9ff; }
+            }
+
+            * { box-sizing: border-box; }
+            html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+            body {
+                margin: 0; background: var(--page); color: var(--text);
+                font: 1rem/1.4 system-ui, sans-serif;
+                /* Quick taps shouldn't zoom, or select the numbers. */
+                touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+            }
+            button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+            button:disabled { cursor: default; }
+            :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+            .number, .points, .total, .minus { font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+            /* The card fills the window, whatever its shape, and never scrolls unless there's no room at all. */
+            .game {
+                display: flex; flex-direction: column; justify-content: center; gap: 10px;
+                height: 100vh; height: 100dvh; min-height: 300px; max-width: 1032px; margin: 0 auto;
+                padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+            }
+            .bar { display: flex; align-items: center; gap: 8px; }
+            .bar h1 { flex: 1; margin: 0; font-size: 1.0625rem; font-weight: 600; text-align: center; }
+            .bar div { display: flex; gap: 8px; width: 96px; }
+            .bar div:last-child { justify-content: flex-end; }
+            .tool { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); color: var(--accent); }
+            .tool:disabled { color: var(--soft); opacity: .5; }
+            .tool svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+            .row { flex: 1 1 0; min-height: 0; max-height: 197px; display: flex; gap: 5px; padding: 8px; border-radius: 18px; background: var(--row); }
+            .squares { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; gap: 5px; }
+            .points { width: 44px; display: flex; flex-direction: column; justify-content: center; text-align: center; color: var(--label); line-height: 1.2; }
+            .points b { font-size: 1.375rem; }
+            .points span { font-size: .75rem; font-weight: 500; opacity: .85; }
+
+            .square { position: relative; min-width: 0; transition: transform .2s, opacity .2s; }
+            .square:enabled:active, .penalties:enabled:active { transform: scale(.94); }
+            /* What's in a square is sized by its shorter side. */
+            .face { position: absolute; inset: 0; container-type: size; display: grid; place-items: center; border-radius: 10px; background: var(--square); color: var(--ink); }
+            .number { font-size: 50cqmin; font-weight: 600; line-height: 1; transition: opacity .2s; }
+            .face > * { grid-area: 1 / 1; }
+            [data-state="passed"] { opacity: .35; }
+            [data-state="crossed"] :is(.number, .padlock) { opacity: .35; }
+            [data-state="needsMore"] .face { background: color-mix(in srgb, var(--square) 55%, transparent); }
+            [data-state="needsMore"] .face::after { content: ""; position: absolute; inset: 0; border: 1.5px dashed var(--ink); border-radius: inherit; opacity: .6; }
+            .lock .face { background: none; }
+            .disc { width: 100cqmin; height: 100cqmin; border-radius: 50%; background: var(--square); }
+            .padlock { width: 46cqmin; height: 46cqmin; fill: currentColor; stroke: currentColor; }
+
+            /* Two strokes of a pen, one after the other, and no two quite the same. */
+            .cross { width: 62cqmin; height: 62cqmin; overflow: visible; fill: none; stroke: currentColor; stroke-width: 16; stroke-linecap: round; transform: rotate(var(--turn)); visibility: hidden; }
+            .cross path { stroke-dasharray: 145; stroke-dashoffset: 145; }
+            .drawn > .cross { visibility: visible; }
+            .drawn > .cross path { stroke-dashoffset: 0; transition: stroke-dashoffset .14s ease-out; }
+            .drawn > .cross path + path { transition-delay: .1s; }
+
+            .score { display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 16px; border-radius: 18px; background: var(--panel); }
+            .score small { display: block; font-size: .9375rem; color: var(--soft); }
+            .penalties { text-align: left; transition: transform .2s; }
+            .boxes { display: flex; gap: 6px; margin-top: 6px; }
+            .box { container-type: size; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; background: var(--box); }
+            .box > * { grid-area: 1 / 1; }
+            .minus { font-size: .9375rem; font-weight: 600; color: var(--soft); }
+            .drawn > .minus { opacity: .4; }
+            .sum { text-align: right; }
+            .total { font-size: 2.25rem; font-weight: 700; line-height: 1.2; color: var(--accent); }
+
+            /* Wide enough for a row in one line, with squares big enough to tap. */
+            @media (min-width: 632px) {
+                .squares { grid-template-columns: repeat(12, 1fr); }
+                .row { max-height: 104px; }
+            }
+            /* A phone on its side has little height to spare. The squares need it. */
+            @media (max-height: 480px) {
+                .game { gap: 5px; padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+                .tool { width: 36px; height: 36px; }
+                .row { padding: 4px; border-radius: 14px; }
+                .score { align-items: center; padding: 3px 16px; }
+                .penalties, .sum { display: flex; align-items: center; gap: 10px; }
+                .boxes { margin: 0; }
+                .box { width: 32px; height: 32px; }
+                .total { font-size: 1.625rem; }
+            }
+
+            dialog { width: min(22rem, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 26px; background: var(--panel); color: var(--text); box-shadow: 0 10px 40px #0005; }
+            dialog:focus-visible { outline: 0; }
+            dialog::backdrop { background: #0006; }
+            dialog h2 { margin: 0 0 6px; font-size: 1.125rem; }
+            dialog p { margin: 0 0 16px; color: var(--soft); font-size: .9375rem; }
+            .choice { display: block; width: 100%; min-height: 48px; margin-top: 8px; border-radius: 24px; background: var(--box); font-weight: 600; }
+            .choice.main { background: var(--accent); color: var(--on-accent); }
+            .setting { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+            .setting input { width: 22px; height: 22px; accent-color: var(--accent); }
+            fieldset { margin: 12px 0 16px; padding: 0; border: 0; }
+            legend { padding: 0; }
+            .swatches { display: flex; justify-content: space-between; }
+            .swatches label { width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+            .swatches input { appearance: none; -webkit-appearance: none; margin: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--swatch); }
+            .swatches input:checked { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--swatch); }
+            @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+        </style>
+    </head>
+    <body>
+        <main class="game">
+            <div class="bar">
+                <div>
+                    <button class="tool" id="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 4 9l4.5 4.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-4" /></svg></button>
+                </div>
+                <h1>Misthrow</h1>
+                <div>
+                    <button class="tool" id="new" aria-label="New Game" title="New Game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 11V8.5L13.5 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2H11M13.5 3.5v5h5M17.5 14.5v6M14.5 17.5h6" /></svg></button>
+                    <button class="tool" id="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8" /><circle cx="15" cy="7" r="2.6" /><circle cx="9" cy="17" r="2.6" /></svg></button>
+                </div>
+            </div>
+            <noscript>The card needs JavaScript.</noscript>
+        </main>
+
+        <dialog id="ask" autofocus aria-labelledby="ask-title">
+            <form method="dialog">
+                <h2 id="ask-title"></h2>
+                <p id="ask-text"></p>
+                <button class="choice main" value="yes" id="ask-yes"></button>
+                <button class="choice" value="">Cancel</button>
+            </form>
+        </dialog>
+
+        <dialog id="options" autofocus aria-labelledby="options-title">
+            <form method="dialog">
+                <h2 id="options-title">Settings</h2>
+                <div id="awake-setting">
+                    <label class="setting">Keep Screen On <input type="checkbox" id="awake" /></label>
+                    <p>Until the game is over, or you haven't crossed anything off for 15 minutes.</p>
+                </div>
+                <fieldset>
+                    <legend>Accent Color</legend>
+                    <div class="swatches" id="swatches"></div>
+                </fieldset>
+                <p>A scorecard for the dice game Qwixx, not affiliated with its makers. The card is kept in this browser, and isn't sent anywhere.</p>
+                <button class="choice main">Done</button>
+            </form>
+        </dialog>
+
+        <script>
+            "use strict";
+            // The rules, as in the app's Card.swift. site/misthrow.test.mjs tests what's between these two lines.
+            // rules start
+            const COLORS = ["red", "yellow", "green", "blue"];
+            const LAST = 10, NEEDED = 5, MOST_PENALTIES = 4, PENALTY = 5;
+
+            /** What's printed at a place, counted from the left: red and yellow go up, green and blue down. */
+            const numberAt = (color, place) => color === "red" || color === "yellow" ? place + 2 : 12 - place;
+
+            const newCard = () => ({
+                rows: Object.fromEntries(COLORS.map((color) => [color, { crossed: [], closed: false }])),
+                penalties: 0,
+            });
+
+            /** Crossing off the last number locks the row, and the lock counts as a cross too. */
+            const isLocked = (row) => row.crossed.at(-1) === LAST;
+            const crosses = (row) => row.crossed.length + (isLocked(row) ? 1 : 0);
+            const points = (row) => crosses(row) * (crosses(row) + 1) / 2;
+
+            function stateOf(row, place) {
+                if (row.crossed.includes(place)) return "crossed";
+                if (row.closed || place < (row.crossed.at(-1) ?? 0)) return "passed";
+                return place === LAST && row.crossed.length < NEEDED ? "needsMore" : "open";
+            }
+
+            const total = (card) => COLORS.reduce((sum, color) => sum + points(card.rows[color]), 0) - card.penalties * PENALTY;
+
+            /** The card can still be changed then: everyone may use the throw that ended the game. */
+            const isOver = (card) => card.penalties === MOST_PENALTIES || COLORS.filter((color) => isLocked(card.rows[color]) || card.rows[color].closed).length >= 2;
+
+            // Each gives a changed copy, or the same card if it isn't allowed.
+            const withRow = (card, color, row) => ({ ...card, rows: { ...card.rows, [color]: { ...card.rows[color], ...row } } });
+            const cross = (card, color, place) => stateOf(card.rows[color], place) === "open" ? withRow(card, color, { crossed: [...card.rows[color].crossed, place] }) : card;
+            const setClosed = (card, color, closed) => withRow(card, color, { closed });
+            const addPenalty = (card) => card.penalties < MOST_PENALTIES ? { ...card, penalties: card.penalties + 1 } : card;
+            const isEmpty = (card) => card.penalties === 0 && COLORS.every((color) => !card.rows[color].closed && !card.rows[color].crossed.length);
+
+            /** Whether something that was saved is a card. */
+            const isCard = (card) => Number.isInteger(card?.penalties) && COLORS.every((color) =>
+                typeof card.rows?.[color]?.closed === "boolean" && Array.isArray(card.rows[color].crossed) && card.rows[color].crossed.every(Number.isInteger));
+            // rules end
+
+            const byID = (id) => document.getElementById(id);
+            const capital = (word) => word[0].toUpperCase() + word.slice(1);
+
+            // Saving fails in some private windows. Then the card lasts as long as the page.
+            function read(key) { try { return JSON.parse(localStorage.getItem("misthrow." + key)); } catch { return null; } }
+            function write(key, value) { try { localStorage.setItem("misthrow." + key, JSON.stringify(value)); } catch {} }
+
+            let card, past;
+            function load() {
+                const saved = read("game");
+                const works = isCard(saved?.card) && Array.isArray(saved.past) && saved.past.every(isCard);
+                [card, past] = works ? [saved.card, saved.past] : [newCard(), []];
+            }
+
+            function change(next) {
+                if (next === card) return;
+                past.push(card);
+                card = next;
+                changed();
+            }
+            function undo() {
+                if (!past.length) return;
+                card = past.pop();
+                changed();
+            }
+            /** Undo brings back the last card, but doesn't go further into that game. */
+            function startOver() {
+                past = [card];
+                card = newCard();
+                changed();
+            }
+            function changed() {
+                write("game", { card, past });
+                show();
+                stayAwake();
+            }
+
+            // What's on the page. It's made once, and show() brings it up to date.
+
+            function element(tag, className, parent, text = "") {
+                const made = document.createElement(tag);
+                made.className = className;
+                made.textContent = text;
+                parent.append(made);
+                return made;
+            }
+            function drawing(className, box, paths, parent) {
+                const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                svg.setAttribute("class", className);
+                svg.setAttribute("viewBox", box);
+                svg.setAttribute("aria-hidden", "true");
+                for (const d of paths) {
+                    const path = document.createElementNS(svg.namespaceURI, "path");
+                    path.setAttribute("d", d);
+                    svg.append(path);
+                }
+                parent.append(svg);
+                return svg;
+            }
+            function addCross(parent, seed) {
+                drawing("cross", "0 0 100 100", ["M0 0Q56 54 100 100", "M100 0Q56 54 0 100"], parent).style.setProperty("--turn", `${seed * 7 % 13 - 6}deg`);
+            }
+
+            const game = document.querySelector(".game");
+            const rows = COLORS.map((color) => {
+                const row = element("div", "row", game);
+                row.dataset.color = color;
+                row.setAttribute("role", "group");
+                row.setAttribute("aria-label", `${capital(color)} row`);
+                const squares = element("div", "squares", row);
+                const numbers = Array.from({ length: LAST + 1 }, (_, place) => {
+                    const button = element("button", "square", squares), face = element("span", "face", button);
+                    element("span", "number", face, numberAt(color, place));
+                    addCross(face, numberAt(color, place));
+                    button.onclick = () => change(cross(card, color, place));
+                    return { button, face };
+                });
+                const lock = element("button", "square lock", squares), lockFace = element("span", "face", lock);
+                element("span", "disc", lockFace);
+                const shackle = drawing("padlock", "0 0 24 24", ["M6.5 10.5h11a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19v-7a1.5 1.5 0 0 1 1.5-1.5Z", ""], lockFace).lastChild;
+                shackle.setAttribute("fill", "none");
+                shackle.setAttribute("stroke-width", "2.2");
+                addCross(lockFace, 7);
+                lock.onclick = async () => {
+                    if (card.rows[color].closed) return change(setClosed(card, color, false));
+                    const yes = await ask(`Did someone else lock ${color}?`,
+                        `You keep your points, but can't cross off any more ${color} numbers. To lock it yourself, cross off the ${numberAt(color, LAST)}.`, `Close ${capital(color)}`);
+                    if (yes) change(setClosed(card, color, true));
+                };
+                const side = element("div", "points", row);
+                return { color, numbers, lock, lockFace, shackle, points: element("b", "", side), crosses: element("span", "", side) };
+            });
+
+            const score = element("div", "score", game);
+            const penalties = element("button", "penalties", score);
+            element("small", "", penalties, "Penalties");
+            const boxes = element("span", "boxes", penalties);
+            const penaltyBoxes = Array.from({ length: MOST_PENALTIES }, () => {
+                const box = element("span", "box", boxes);
+                element("span", "minus", box, `−${PENALTY}`);
+                addCross(box, 3);
+                return box;
+            });
+            penalties.onclick = () => change(addPenalty(card));
+            const sum = element("div", "sum", score);
+            sum.setAttribute("aria-live", "polite");
+            const sumLabel = element("small", "", sum), sumValue = element("div", "total", sum);
+
+            const SAID = { open: "", crossed: ", crossed off", passed: ", can't be crossed off anymore", needsMore: `, needs ${NEEDED} crosses first` };
+
+            function show() {
+                for (const { color, numbers, lock, lockFace, shackle, points: value, crosses: count } of rows) {
+                    const row = card.rows[color], locked = isLocked(row);
+                    numbers.forEach(({ button, face }, place) => {
+                        const state = stateOf(row, place);
+                        button.dataset.state = state;
+                        button.disabled = state !== "open";
+                        button.setAttribute("aria-label", `${capital(color)} ${numberAt(color, place)}${SAID[state]}`);
+                        face.classList.toggle("drawn", state === "crossed");
+                    });
+                    lock.dataset.state = locked ? "crossed" : row.closed ? "passed" : "open";
+                    lock.disabled = locked;
+                    lock.setAttribute("aria-label", `${capital(color)} lock, ${locked ? "crossed off" : row.closed ? "closed by someone else" : "open"}`);
+                    lockFace.classList.toggle("drawn", locked);
+                    shackle.setAttribute("d", locked || row.closed ? "M8 11V7.5a4 4 0 0 1 8 0V11" : "M14 11V7a4 4 0 0 1 8 0v2");
+                    value.textContent = points(row);
+                    count.textContent = `${crosses(row)} ×`;
+                }
+                penaltyBoxes.forEach((box, place) => box.classList.toggle("drawn", place < card.penalties));
+                penalties.disabled = card.penalties === MOST_PENALTIES;
+                penalties.setAttribute("aria-label", `Penalties, ${card.penalties} of ${MOST_PENALTIES}. Adds one, for minus ${PENALTY} points.`);
+                sumLabel.textContent = isOver(card) ? "Final Score" : "Total";
+                sumValue.textContent = String(total(card)).replace("-", "−");
+                byID("undo").disabled = !past.length;
+                byID("new").disabled = isEmpty(card);
+            }
+
+            /** Shows a question, and gives whether the answer was yes. */
+            function ask(title, text, yes) {
+                const dialog = byID("ask");
+                byID("ask-title").textContent = title;
+                byID("ask-text").textContent = text;
+                byID("ask-yes").textContent = yes;
+                // Esc would leave the last answer.
+                dialog.returnValue = "";
+                dialog.showModal();
+                return new Promise((resolve) => dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true }));
+            }
+            for (const dialog of document.querySelectorAll("dialog")) {
+                // A click on the dialog itself, and not on what's in it, is next to it or on its edge.
+                dialog.addEventListener("click", (event) => {
+                    const box = dialog.getBoundingClientRect();
+                    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+                    if (event.target === dialog && !inside) dialog.close("");
+                });
+            }
+
+            byID("undo").onclick = undo;
+            byID("new").onclick = async () => {
+                if (isOver(card) || await ask("Start a new game?", "This one isn't over yet.", "New Game")) startOver();
+            };
+            byID("settings").onclick = () => byID("options").showModal();
+
+            // The same accent colors as the app: for light mode, and for dark mode.
+            const ACCENTS = {
+                orange: ["#b85410", "#ff9a52"], pink: ["#c22f8a", "#ff70b2"], purple: ["#8b35d6", "#c490ff"],
+                blue: ["#2563d9", "#6aa6ff"], teal: ["#0b7a75", "#35c4b8"], green: ["#2a7d3c", "#4cc273"],
+            };
+            function setAccent(name) {
+                const [light, dark] = ACCENTS[name];
+                document.documentElement.style.setProperty("--accent-light", light);
+                document.documentElement.style.setProperty("--accent-dark", dark);
+            }
+            const savedAccent = read("accent"), accent = Object.hasOwn(ACCENTS, savedAccent) ? savedAccent : "orange";
+            setAccent(accent);
+            for (const [name, [light, dark]] of Object.entries(ACCENTS)) {
+                const input = element("input", "", element("label", "", byID("swatches")));
+                Object.assign(input, { type: "radio", name: "accent", checked: name === accent });
+                input.setAttribute("aria-label", capital(name));
+                input.style.setProperty("--swatch", `light-dark(${light}, ${dark})`);
+                input.onchange = () => { setAccent(name); write("accent", name); };
+            }
+
+            // The phone lies on the table between turns. One that's left there after the game may sleep.
+            const awake = byID("awake");
+            let wakeLock, sleepTimer;
+            awake.checked = read("keepsScreenOn") ?? true;
+            awake.onchange = () => { write("keepsScreenOn", awake.checked); stayAwake(); };
+            byID("awake-setting").hidden = !("wakeLock" in navigator);
+
+            async function stayAwake() {
+                clearTimeout(sleepTimer);
+                if (!awake.checked || isOver(card)) return letSleep();
+                sleepTimer = setTimeout(letSleep, 15 * 60 * 1000);
+                if (!("wakeLock" in navigator) || document.hidden || (wakeLock && !wakeLock.released)) return;
+                // Refused on low battery, for instance.
+                try { wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+            }
+            function letSleep() { wakeLock?.release(); wakeLock = undefined; }
+            // The browser lets go of it by itself when the page is hidden.
+            document.addEventListener("visibilitychange", () => { if (!document.hidden) stayAwake(); });
+
+            // The same card open in another tab.
+            addEventListener("storage", (event) => { if (event.key === "misthrow.game") { load(); show(); } });
+
+            load();
+            show();
+            stayAwake();
+        </script>
+    </body>
+</html>

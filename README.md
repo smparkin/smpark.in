@@ -1,5 +1,15 @@
 # smpark.in
 
+## Misthrow
+
+`/misthrow` is a scorecard for the dice game Qwixx: the web version of the Misthrow app
+(`smparkin/misthrow`), without its history. It's all in `site/templates/misthrow.html`. The card
+is saved in the browser (`localStorage`), and the server only sends the page. Nothing on the
+site links to it.
+
+The rules are the same as in the app's `Card.swift`, so change both. They're tested with
+`node --test site/misthrow.test.mjs`, which the image build doesn't run.
+
 ## Mandatory Fun
 
 `/mf/` (mandatory fun) is unlisted: nothing on the site links to it and every response is
