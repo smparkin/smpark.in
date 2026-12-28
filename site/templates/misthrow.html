@@ -140,6 +140,7 @@
             <div class="bar">
                 <div>
                     <button class="tool" id="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 4 9l4.5 4.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-4" /></svg></button>
+                    <button class="tool" id="end" aria-label="End Game" title="End Game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 20.5v-16h13v9h-13" /><path d="M12 4.5h6.5V9H12ZM5.5 9H12v4.5H5.5Z" fill="currentColor" stroke="none" /></svg></button>
                 </div>
                 <h1>Misthrow</h1>
                 <div>
@@ -211,8 +212,8 @@
 
             const total = (card) => COLORS.reduce((sum, color) => sum + points(card.rows[color]), 0) - card.penalties * PENALTY;
 
-            /** Nothing can be marked after that. */
-            const isOver = (card) => card.penalties === MOST_PENALTIES || COLORS.filter((color) => isLocked(card.rows[color]) || card.rows[color].closed).length >= 2;
+            /** Nothing can be marked after that. `ended` is for another player's fourth penalty, which only their own card shows. */
+            const isOver = (card) => card.ended === true || card.penalties === MOST_PENALTIES || COLORS.filter((color) => isLocked(card.rows[color]) || card.rows[color].closed).length >= 2;
 
             // Each gives a changed copy, or the same card if it isn't allowed.
             const withRow = (card, color, row) => ({ ...card, rows: { ...card.rows, [color]: { ...card.rows[color], ...row } } });
@@ -220,7 +221,8 @@
             /** A closed row can be opened again after the game too, for when it was closed by mistake. */
             const setClosed = (card, color, closed) => closed && isOver(card) ? card : withRow(card, color, { closed });
             const addPenalty = (card) => isOver(card) ? card : { ...card, penalties: card.penalties + 1 };
-            const isEmpty = (card) => card.penalties === 0 && COLORS.every((color) => !card.rows[color].closed && !card.rows[color].crossed.length);
+            const endByOther = (card) => isOver(card) ? card : { ...card, ended: true };
+            const isEmpty = (card) => !card.ended && card.penalties === 0 && COLORS.every((color) => !card.rows[color].closed && !card.rows[color].crossed.length);
 
             /** Whether something that was saved is a card. */
             const isCard = (card) => Number.isInteger(card?.penalties) && COLORS.every((color) =>
@@ -335,7 +337,7 @@
             const sum = element("button", "sum", score);
             const sumLabel = element("small", "", sum), sumValue = element("span", "total", sum);
             sumValue.setAttribute("aria-live", "polite");
-            /** Shows a hidden score until the card changes, for when someone else ended the game. */
+            /** Shows a hidden score until the card changes. */
             let peeks = false;
             sum.onclick = () => { peeks = !peeks; show(); };
             const hide = byID("hide");
@@ -371,6 +373,7 @@
                 sum.disabled = !canHide;
                 sum.title = canHide ? hidden ? "Show the score" : "Hide the score" : "";
                 byID("undo").disabled = !past.length;
+                byID("end").disabled = isEmpty(card) || over;
                 byID("new").disabled = isEmpty(card);
             }
 
@@ -395,6 +398,11 @@
             }
 
             byID("undo").onclick = undo;
+            byID("end").onclick = async () => {
+                const yes = await ask("Did someone else end the game?",
+                    "Another player's fourth penalty ends it for everyone. Cross off that throw first if you can use it.", "End Game");
+                if (yes) change(endByOther(card));
+            };
             byID("new").onclick = async () => {
                 if (isOver(card) || await ask("Start a new game?", "This one isn't over yet.", "New Game")) startOver();
             };

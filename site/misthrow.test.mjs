@@ -5,8 +5,8 @@ import { test } from "node:test";
 
 const page = readFileSync(new URL("templates/misthrow.html", import.meta.url), "utf8");
 const source = page.match(/\/\/ rules start\n([\s\S]*)\/\/ rules end/)[1];
-const { numberAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, isEmpty, isCard } = new Function(
-    `${source}; return { numberAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, isEmpty, isCard };`)();
+const { numberAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, endByOther, isEmpty, isCard } = new Function(
+    `${source}; return { numberAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, endByOther, isEmpty, isCard };`)();
 
 const crossing = (color, ...places) => places.reduce((card, place) => cross(card, color, place), newCard());
 
@@ -70,6 +70,15 @@ test("nothing can be marked once the game is over", () => {
     assert.deepEqual([stateIn(card, "yellow", 0), stateIn(card, "yellow", 1), stateIn(card, "blue", 10)], ["crossed", "passed", "passed"]);
     const opened = cross(setClosed(card, "green", false), "yellow", 1);
     assert.equal(points(opened.rows.yellow), 3, "unless a row was closed by mistake");
+});
+
+test("someone else can end the game", () => {
+    const card = endByOther(crossing("red", 0));
+    assert.ok(isOver(card) && isCard(JSON.parse(JSON.stringify(card))));
+    assert.equal(total(card), 1);
+    assert.equal(cross(card, "red", 1), card);
+    assert.equal(addPenalty(card), card);
+    assert.equal(endByOther(card), card);
 });
 
 test("changes leave the card before them alone, for undo", () => {
