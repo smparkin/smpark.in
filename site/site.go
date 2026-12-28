@@ -70,10 +70,8 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /finadmin/privacy", func(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusOK, "finadmin-privacy.html", yearData())
 	})
-	// A scorecard for Qwixx, the web version of the Misthrow app. Nothing links to it.
-	mux.HandleFunc("GET /misthrow", func(w http.ResponseWriter, r *http.Request) {
-		render(w, http.StatusOK, "misthrow.html", nil)
-	})
+	// The Qwixx scorecard was here before it moved to the Misthrow app's own site.
+	mux.Handle("GET /misthrow", http.RedirectHandler("https://lowtidesoftware.com/misthrow/card", http.StatusMovedPermanently))
 	registerRADS(mux)
 	registerMF(mux)
 	mux.HandleFunc("GET /", serveStatic)

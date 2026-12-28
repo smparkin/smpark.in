@@ -63,9 +63,6 @@ func TestRoutes(t *testing.T) {
 		{"GET", "/resume", 200, "text/html; charset=utf-8", "&copy; " + year + " Stephen Parkinson"},
 		{"GET", "/finadmin", 200, "text/html; charset=utf-8", "mailto:finadmin@smpark.in"},
 		{"GET", "/finadmin/privacy", 200, "text/html; charset=utf-8", "<h1>Privacy Policy</h1>"},
-		{"GET", "/misthrow", 200, "text/html; charset=utf-8", "<h1>Misthrow</h1>"},
-		{"GET", "/misthrow/icon.svg", 200, "image/svg+xml", ""},
-		{"GET", "/misthrow/icon.png", 200, "image/png", ""},
 		{"GET", "/css/style.css", 200, "text/css; charset=utf-8", "#9370db"},
 		{"GET", "/images/me.jpg", 200, "image/jpeg", ""},
 		{"GET", "/.well-known/appspecific/com.tesla.3p.public-key.pem", 200, "", "BEGIN PUBLIC KEY"},
@@ -90,6 +87,14 @@ func TestRoutes(t *testing.T) {
 				t.Errorf("body does not contain %q:\n%.300s", tt.contains, body)
 			}
 		})
+	}
+}
+
+func TestMisthrowMoved(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest("GET", "/misthrow", nil))
+	if loc := rec.Header().Get("Location"); rec.Code != http.StatusMovedPermanently || loc != "https://lowtidesoftware.com/misthrow/card" {
+		t.Errorf("GET /misthrow = %d to %q, want a 301 to the card on lowtidesoftware.com", rec.Code, loc)
 	}
 }
 
