@@ -67,6 +67,15 @@
             .points b { font-size: 1.375rem; }
             .points span { font-size: .75rem; font-weight: 500; opacity: .85; }
 
+            .cell { position: relative; display: grid; min-width: 0; }
+            /* With mixed colors, each square brings its own piece of the row. It covers the gap to the next one, which then
+               covers half of that, so nothing shows between two of the same color. */
+            .mixed .row { overflow: hidden; }
+            .mixed .cell::before { content: ""; position: absolute; inset: -8px -5px -8px -2.5px; background: var(--row); }
+            .mixed .cell:nth-child(-n+6)::before { bottom: -5px; }
+            .mixed .cell:nth-child(n+7)::before { top: -2.5px; }
+            .mixed .cell:nth-child(6n+1)::before { left: -8px; }
+            .square:focus-visible { z-index: 1; }
             .square { position: relative; min-width: 0; transition: transform .2s, opacity .2s; }
             .square:enabled:active, .penalties:enabled:active, .sum:enabled:active { transform: scale(.94); }
             /* What's in a square is sized by its shorter side. */
@@ -104,6 +113,8 @@
             @media (min-width: 632px) {
                 .squares { grid-template-columns: repeat(12, 1fr); }
                 .row { max-height: 104px; }
+                .mixed .cell:nth-child(n)::before { top: -8px; bottom: -8px; }
+                .mixed .cell:nth-child(7)::before { left: -2.5px; }
             }
             /* A phone on its side has little height to spare. The squares need it. */
             @media (max-height: 480px) {
@@ -125,6 +136,7 @@
             .choice { display: block; width: 100%; min-height: 48px; margin-top: 8px; border-radius: 24px; background: var(--box); font-weight: 600; }
             .choice.main { background: var(--accent); color: var(--on-accent); }
             .setting { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+            .setting select { min-height: 36px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--box); color: var(--accent); font: inherit; }
             .setting input { width: 22px; height: 22px; accent-color: var(--accent); }
             fieldset { margin: 12px 0 16px; padding: 0; border: 0; }
             legend { padding: 0; }
@@ -163,6 +175,14 @@
         <dialog id="options" autofocus aria-labelledby="options-title">
             <form method="dialog">
                 <h2 id="options-title">Settings</h2>
+                <label class="setting">Card
+                    <select id="mix">
+                        <option value="">Standard</option>
+                        <option value="numbers">Mixed Numbers</option>
+                        <option value="colors">Mixed Colors</option>
+                    </select>
+                </label>
+                <p>For the next game, or this one if nothing is marked yet.</p>
                 <div id="awake-setting">
                     <label class="setting">Keep Screen On <input type="checkbox" id="awake" /></label>
                     <p>Until the game is over, or you haven't crossed anything off for 15 minutes.</p>
@@ -185,10 +205,22 @@
             const COLORS = ["red", "yellow", "green", "blue"];
             const LAST = 10, NEEDED = 5, MOST_PENALTIES = 4, PENALTY = 5;
 
-            /** What's printed at a place, counted from the left: red and yellow go up, green and blue down. */
-            const numberAt = (color, place) => color === "red" || color === "yellow" ? place + 2 : 12 - place;
+            /** The two other cards: "numbers" has each row's in no order, "colors" has rows that change color along the way. */
+            const MIXES = ["numbers", "colors"];
+            const MIXED_NUMBERS = {
+                red: [10, 6, 2, 8, 3, 4, 12, 5, 9, 7, 11], yellow: [9, 12, 4, 6, 7, 2, 5, 8, 11, 3, 10],
+                green: [8, 2, 10, 12, 6, 9, 7, 4, 5, 11, 3], blue: [5, 7, 11, 9, 12, 3, 8, 10, 2, 6, 4],
+            };
+            /** By the row's lock, which has the color of the last number. Each letter is a number's color. */
+            const MIXED_COLORS = { red: "yyybbbgggrr", yellow: "rrggggbbyyy", green: "bbbyyyrrrgg", blue: "ggrrrryybbb" };
 
-            const newCard = () => ({
+            /** What's printed at a place, counted from the left: red and yellow go up, green and blue down, unless they're mixed. */
+            const numberAt = (color, place, mix) => mix === "numbers" ? MIXED_NUMBERS[color][place] : color === "red" || color === "yellow" ? place + 2 : 12 - place;
+            const colorAt = (color, place, mix) => mix === "colors" ? COLORS.find((other) => other[0] === MIXED_COLORS[color][place]) : color;
+
+            /** The standard card, unless it's given one of MIXES. */
+            const newCard = (mix) => ({
+                ...(MIXES.includes(mix) && { mix }),
                 rows: Object.fromEntries(COLORS.map((color) => [color, { crossed: [], closed: false }])),
                 penalties: 0,
             });
@@ -225,7 +257,7 @@
             const isEmpty = (card) => !card.ended && card.penalties === 0 && COLORS.every((color) => !card.rows[color].closed && !card.rows[color].crossed.length);
 
             /** Whether something that was saved is a card. */
-            const isCard = (card) => Number.isInteger(card?.penalties) && COLORS.every((color) =>
+            const isCard = (card) => Number.isInteger(card?.penalties) && (card.mix === undefined || MIXES.includes(card.mix)) && COLORS.every((color) =>
                 typeof card.rows?.[color]?.closed === "boolean" && Array.isArray(card.rows[color].crossed) && card.rows[color].crossed.every(Number.isInteger));
             // rules end
 
@@ -238,10 +270,17 @@
 
             let card, past;
             function load() {
-                const saved = read("game");
+                const saved = read("game"), savedMix = read("mix");
+                mix.value = MIXES.includes(savedMix) ? savedMix : "";
                 const works = isCard(saved?.card) && Array.isArray(saved.past) && saved.past.every(isCard);
                 [card, past] = works ? [saved.card, saved.past] : [newCard(), []];
+                useMix();
             }
+
+            const mix = byID("mix");
+            mix.onchange = () => { write("mix", mix.value); useMix(); write("game", { card, past }); show(); };
+            /** Takes the card that's chosen, unless there's something on this one. Then it's for the next game. */
+            function useMix() { if (isEmpty(card)) card = newCard(mix.value); }
 
             function change(next) {
                 if (next === card) return;
@@ -252,12 +291,13 @@
             function undo() {
                 if (!past.length) return;
                 card = past.pop();
+                useMix();
                 changed();
             }
             /** Undo brings back the last card, but doesn't go further into that game. */
             function startOver() {
                 past = [card];
-                card = newCard();
+                card = newCard(mix.value);
                 changed();
             }
             function changed() {
@@ -301,13 +341,13 @@
                 row.setAttribute("aria-label", `${capital(color)} row`);
                 const squares = element("div", "squares", row);
                 const numbers = Array.from({ length: LAST + 1 }, (_, place) => {
-                    const button = element("button", "square", squares), face = element("span", "face", button);
-                    element("span", "number", face, numberAt(color, place));
+                    const cell = element("div", "cell", squares), button = element("button", "square", cell), face = element("span", "face", button);
+                    const number = element("span", "number", face);
                     addCross(face, numberAt(color, place));
                     button.onclick = () => change(cross(card, color, place));
-                    return { button, face };
+                    return { cell, button, face, number };
                 });
-                const lock = element("button", "square lock", squares), lockFace = element("span", "face", lock);
+                const lock = element("button", "square lock", element("div", "cell", squares)), lockFace = element("span", "face", lock);
                 element("span", "disc", lockFace);
                 const shackle = drawing("padlock", "0 0 24 24", ["M6.5 10.5h11a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19v-7a1.5 1.5 0 0 1 1.5-1.5Z", ""], lockFace).lastChild;
                 shackle.setAttribute("fill", "none");
@@ -315,8 +355,12 @@
                 addCross(lockFace, 7);
                 lock.onclick = async () => {
                     if (card.rows[color].closed) return change(setClosed(card, color, false));
-                    const yes = await ask(`Did someone else lock ${color}?`,
-                        `You keep your points, but can't cross off any more ${color} numbers. To lock it yourself, cross off the ${numberAt(color, LAST)}.`, `Close ${capital(color)}`);
+                    const last = numberAt(color, LAST, card.mix);
+                    const yes = card.mix === "colors"
+                        ? await ask("Did someone else lock this row?",
+                            `You keep your points, but can't cross off any more numbers in it. The ${color} die is out, but the white dice still count for ${color} numbers in other rows. To lock the row yourself, cross off the ${last}.`, "Close Row")
+                        : await ask(`Did someone else lock ${color}?`,
+                            `You keep your points, but can't cross off any more ${color} numbers. To lock it yourself, cross off the ${last}.`, `Close ${capital(color)}`);
                     if (yes) change(setClosed(card, color, true));
                 };
                 const side = element("div", "points", row);
@@ -348,13 +392,16 @@
 
             function show() {
                 const over = isOver(card), canHide = hide.checked && !over, hidden = canHide && !peeks;
+                game.classList.toggle("mixed", card.mix === "colors");
                 for (const { color, numbers, lock, lockFace, shackle, points: value, crosses: count } of rows) {
                     const row = card.rows[color], locked = isLocked(row);
-                    numbers.forEach(({ button, face }, place) => {
-                        const state = stateIn(card, color, place);
+                    numbers.forEach(({ cell, button, face, number }, place) => {
+                        const state = stateIn(card, color, place), own = colorAt(color, place, card.mix), printed = numberAt(color, place, card.mix);
+                        cell.dataset.color = own;
+                        number.textContent = printed;
                         button.dataset.state = state;
                         button.disabled = state !== "open";
-                        button.setAttribute("aria-label", `${capital(color)} ${numberAt(color, place)}${SAID[state]}`);
+                        button.setAttribute("aria-label", `${capital(own)} ${printed}${SAID[state]}`);
                         face.classList.toggle("drawn", state === "crossed");
                     });
                     lock.dataset.state = locked ? "crossed" : row.closed || over ? "passed" : "open";

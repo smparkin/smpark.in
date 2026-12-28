@@ -5,13 +5,34 @@ import { test } from "node:test";
 
 const page = readFileSync(new URL("templates/misthrow.html", import.meta.url), "utf8");
 const source = page.match(/\/\/ rules start\n([\s\S]*)\/\/ rules end/)[1];
-const { numberAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, endByOther, isEmpty, isCard } = new Function(
-    `${source}; return { numberAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, endByOther, isEmpty, isCard };`)();
+const { COLORS, MIXES, numberAt, colorAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, endByOther, isEmpty, isCard } = new Function(
+    `${source}; return { COLORS, MIXES, numberAt, colorAt, newCard, stateOf, stateIn, points, crosses, isLocked, total, isOver, cross, setClosed, addPenalty, endByOther, isEmpty, isCard };`)();
 
 const crossing = (color, ...places) => places.reduce((card, place) => cross(card, color, place), newCard());
 
 test("red and yellow count up, green and blue down", () => {
     assert.deepEqual(["red", "yellow", "green", "blue"].map((color) => [numberAt(color, 0), numberAt(color, 10)]), [[2, 12], [2, 12], [12, 2], [12, 2]]);
+});
+
+test("on every card, each color has every number once", () => {
+    for (const mix of [undefined, ...MIXES]) {
+        const numbers = Object.fromEntries(COLORS.map((color) => [color, []]));
+        for (const row of COLORS) {
+            for (let place = 0; place <= 10; place++) numbers[colorAt(row, place, mix)].push(numberAt(row, place, mix));
+            assert.equal(colorAt(row, 10, mix), row, "the lock is the color of the last number");
+        }
+        for (const color of COLORS) assert.deepEqual(numbers[color].sort((a, b) => a - b), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    }
+    assert.deepEqual(COLORS.map((color) => numberAt(color, 10, "numbers")), [11, 10, 3, 4], "as in the rules");
+});
+
+test("a card keeps its mix", () => {
+    for (const mix of MIXES) {
+        const card = cross(newCard(mix), "red", 0);
+        assert.ok(card.mix === mix && isEmpty(newCard(mix)) && isCard(JSON.parse(JSON.stringify(card))));
+    }
+    assert.ok(!("mix" in newCard()) && !("mix" in newCard("")));
+    assert.ok(!isCard({ ...newCard(), mix: "other" }));
 });
 
 test("only from left to right", () => {

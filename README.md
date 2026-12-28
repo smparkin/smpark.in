@@ -3,7 +3,8 @@
 ## Misthrow
 
 `/misthrow` is a scorecard for the dice game Qwixx: the web version of the Misthrow app
-(`smparkin/misthrow`), without its history. It's all in `site/templates/misthrow.html`. The card
+(`smparkin/misthrow`), without its history and what goes with that: the statistics and everyone's
+scores. It's all in `site/templates/misthrow.html`. The card
 is saved in the browser (`localStorage`), and the server only sends the page. Nothing on the
 site links to it.
 
